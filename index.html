@@ -318,7 +318,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
 <script>
 "use strict";
-const APP_VERSION = "v27";
+const APP_VERSION = "v28";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS = {
@@ -1079,9 +1079,8 @@ function restSec(){ const v = Number(LS.get("restSec", 90)); return v > 0 ? v : 
 function fmtMS(sec){ return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
 // iOS setzt den AudioContext nach Sperre, App-Wechsel oder Start des stummen Display-an-Videos
 // auf "suspended"/"interrupted". Ohne Fingertipp lässt er sich dann nicht mehr wecken (resume() hängt oder wird abgelehnt)
-// und bleibt manchmal dauerhaft still. Deshalb dreifach abgesichert (v27):
-// 1. bei jedem Fingertipp wecken, 2. beim Timerstart (Fingertipp) notfalls einen frischen Kontext bauen,
-// 3. am Ende bevorzugt ein vorab per Fingertipp freigeschaltetes Audio-Element abspielen (unabhängig vom Kontext).
+// und bleibt manchmal dauerhaft still. Deshalb bei jedem Fingertipp wecken und beim Timerstart (Fingertipp) notfalls
+// einen frischen Kontext bauen. Kein <audio>-Element als Ersatz: iOS pausiert dafür die Musik anderer Apps (v27 zurückgenommen).
 const AC_CLASS = window.AudioContext || window.webkitAudioContext;
 function ensureAudio(rebuild){
   try{
@@ -1108,45 +1107,6 @@ function playBeep(){
     o.start(at); o.stop(at + 0.2);
   });
 }
-// Ersatz-Ton: dreimal 880 Hz als WAV in einem Audio-Element. Das Element wird einmal per Fingertipp "freigeschaltet"
-// und darf danach auch ohne Fingertipp (Timer-Ende) abspielen. Vorlauf mit Stille, damit das Freischalten nicht hörbar ist.
-let beepEl = null, beepUnlocked = false;
-function makeBeepSrc(){
-  const sr = 22050, lead = 0.2, total = Math.round(sr * (lead + 0.7));
-  const buf = new ArrayBuffer(44 + total * 2), dv = new DataView(buf);
-  const w = (o, str) => { for(let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
-  w(0, "RIFF"); dv.setUint32(4, 36 + total * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true);
-  dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true);
-  dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, total * 2, true);
-  for(let i = 0; i < total; i++){
-    const t = i / sr - lead; let v = 0;
-    if(t >= 0){
-      const k = Math.floor(t / 0.25), lt = t - k * 0.25;
-      if(k < 3 && lt < 0.18){ v = Math.sin(2 * Math.PI * 880 * lt) * 0.5 * Math.min(1, lt / 0.02, (0.18 - lt) / 0.02); }
-    }
-    dv.setInt16(44 + i * 2, Math.round(v * 32767), true);
-  }
-  const bytes = new Uint8Array(buf); let bin = "";
-  for(let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return "data:audio/wav;base64," + btoa(bin);
-}
-function primeBeepEl(){
-  try{
-    if(!beepEl){ beepEl = new Audio(makeBeepSrc()); beepEl.preload = "auto"; }
-    if(beepUnlocked) return;
-    const done = () => { try{ beepEl.pause(); beepEl.currentTime = 0; }catch(e){} beepUnlocked = true; };
-    const pr = beepEl.play();
-    if(pr && pr.then) pr.then(done).catch(() => {}); else done();
-  }catch(e){}
-}
-function playBeepEl(){
-  try{
-    if(!beepEl || !beepUnlocked) return Promise.reject();
-    beepEl.currentTime = 0;
-    const pr = beepEl.play();
-    return pr && pr.then ? pr : Promise.resolve();
-  }catch(e){ return Promise.reject(e); }
-}
 function beepViaCtx(){
   try{
     if(!audioCtx) return;
@@ -1156,7 +1116,7 @@ function beepViaCtx(){
 }
 function beep(){
   if(!LS.get("restBeep", true)) return;
-  playBeepEl().catch(beepViaCtx);
+  beepViaCtx();
   try{ navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 200]); }catch(e){}
 }
 function paintRest(){
@@ -1176,7 +1136,7 @@ function tickRest(){
   paintRest();
 }
 function startRest(sec){
-  ensureAudio(true); primeBeepEl();
+  ensureAudio(true);
   clearInterval(rest.iv); clearTimeout(rest.hide);
   rest.end = Date.now() + sec * 1000; rest.done = false;
   tickRest();
@@ -1438,8 +1398,8 @@ function boot(){
   document.addEventListener("pointerdown", () => { if(!wakeSentinel) updateWake(); }, {passive: true});
   document.addEventListener("touchstart", () => { if(!wakeSentinel) updateWake(); }, {passive: true});
   // Nach dem Display-an-Video (startet bei Fingertipp) den Ton-Kontext im selben Tipp wieder entsperren
-  document.addEventListener("touchend", () => { if(audioCtx) ensureAudio(); if(!beepUnlocked) primeBeepEl(); }, {passive: true});
-  document.addEventListener("click", () => { if(audioCtx) ensureAudio(); if(!beepUnlocked) primeBeepEl(); }, {passive: true});
+  document.addEventListener("touchend", () => { if(audioCtx) ensureAudio(); }, {passive: true});
+  document.addEventListener("click", () => { if(audioCtx) ensureAudio(); }, {passive: true});
   window.addEventListener("pageshow", updateWake);
   window.addEventListener("focus", updateWake);
   document.addEventListener("visibilitychange", () => {
