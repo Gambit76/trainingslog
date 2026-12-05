@@ -318,7 +318,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
 <script>
 "use strict";
-const APP_VERSION = "v28";
+const APP_VERSION = "v29";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS = {
@@ -1082,8 +1082,12 @@ function fmtMS(sec){ return Math.floor(sec / 60) + ":" + String(sec % 60).padSta
 // und bleibt manchmal dauerhaft still. Deshalb bei jedem Fingertipp wecken und beim Timerstart (Fingertipp) notfalls
 // einen frischen Kontext bauen. Kein <audio>-Element als Ersatz: iOS pausiert dafür die Musik anderer Apps (v27 zurückgenommen).
 const AC_CLASS = window.AudioContext || window.webkitAudioContext;
+// "ambient" = mischt sich mit Musik/Podcasts anderer Apps, statt sie zu pausieren (Audio Session API, iOS 16.4+)
+function ambientAudio(){ try{ if(navigator.audioSession && navigator.audioSession.type !== "ambient") navigator.audioSession.type = "ambient"; }catch(e){} }
+ambientAudio();
 function ensureAudio(rebuild){
   try{
+    ambientAudio();
     if(!audioCtx || audioCtx.state === "closed") audioCtx = new AC_CLASS();
     if(audioCtx.state === "running") return Promise.resolve();
     const ctx = audioCtx;

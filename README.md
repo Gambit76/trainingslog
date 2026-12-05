@@ -61,6 +61,7 @@ Im Repo liegen **keine** Zugangsdaten. Web-App-URL und Schlüssel werden nur in 
 - **v23** – Volumen zählt Kurzhantel-Übungen (Floor Press, KH-Rudern, Rum. Kreuzheben, Seitheben, Reverse Flys, Hammercurls) doppelt, weil das eingetragene Gewicht pro Hantel/Seite gilt; wirkt auch rückwirkend. Geschätztes Max bleibt unverändert
 - **v27** – Ton am Pausenende: hängender Tonkontext wird beim Timerstart durch einen frischen ersetzt und nach dem Display-an-Video erneut geweckt (der zunächst dazu gebaute Audio-Element-Ersatz-Ton wurde in v28 wieder entfernt)
 - **v28** – Audio-Element-Ersatz-Ton entfernt: iOS pausierte damit die laufende Musik; der Pausen-Ton läuft wieder nur über Web Audio und stört andere Wiedergabe nicht
+- **v29** – Musik anderer Apps läuft beim Pausen-Timer weiter: Audio-Sitzung wird auf „ambient“ gesetzt (mischt sich mit Musik, pausiert sie nicht)
 - **v26** – Toleranz in der Empfehlung: Verfehlt eine Runde die Untergrenze einmal (um bis zu 2 Wdh.), bleibt das Gewicht; zurück erst beim zweiten Mal in Folge mit demselben Gewicht oder bei mehr als 2 Wdh. darunter
 - **v25** – Ton am Pausenende zuverlässiger: Ton-Kontext wird bei jedem Fingertipp, beim Zurückkehren in die App und direkt vor dem Ton wieder aufgeweckt (iOS legt ihn nach Sperre, App-Wechsel oder dem Display-an-Video still)
 - **v24** – Hinweis „Fürs nächste Training“ aktualisiert sich jetzt auch beim Status-Update (Sync bei fokussiertem Feld, Eingabe), nicht nur beim vollständigen Neuzeichnen
